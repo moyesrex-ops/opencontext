@@ -163,3 +163,123 @@ code {
   border-radius: 4px;
   font-size: 0.9em;
 }
+
+/* Docs Page Styles */
+.docs-layout {
+  display: flex;
+  min-height: 100vh;
+}
+
+.docs-sidebar {
+  width: 280px;
+  background: var(--color-surface);
+  border-right: 1px solid var(--color-border);
+  padding: 30px;
+  position: fixed;
+  height: 100vh;
+  overflow-y: auto;
+}
+
+.docs-logo {
+  margin-bottom: 40px;
+}
+
+.docs-logo a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: 18px;
+}
+
+.logo-icon {
+  color: var(--color-accent);
+}
+
+.docs-section {
+  margin-bottom: 30px;
+}
+
+.docs-section h4 {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-text-secondary);
+  margin-bottom: 12px;
+}
+
+.docs-section ul {
+  list-style: none;
+}
+
+.docs-section li {
+  margin-bottom: 8px;
+}
+
+.docs-section a {
+  color: var(--color-text-secondary);
+  font-size: 14px;
+  transition: color 0.2s;
+}
+
+.docs-section a:hover {
+  color: var(--color-accent);
+}
+
+.docs-main {
+  flex: 1;
+  margin-left: 280px;
+  padding: 40px 60px;
+}
+
+.docs-content {
+  max-width: 800px;
+}
+
+.docs-content section {
+  margin-bottom: 60px;
+  scroll-margin-top: 100px;
+}
+
+.docs-content h1 {
+  font-size: 42px;
+  margin-bottom: 20px;
+}
+
+.docs-content h2 {
+  font-size: 32px;
+  margin-bottom: 20px;
+  margin-top: 40px;
+}
+
+.docs-content h3 {
+  font-size: 20px;
+  margin-bottom: 12px;
+  margin-top: 24px;
+}
+
+.docs-content p {
+  color: var(--color-text-secondary);
+  margin-bottom: 16px;
+  line-height: 1.7;
+}
+
+.docs-content pre {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 20px;
+  overflow-x: auto;
+  margin: 16px 0;
+}
+
+@media (max-width: 1024px) {
+  .docs-sidebar {
+    display: none;
+  }
+  .docs-main {
+    margin-left: 0;
+    padding: 30px 20px;
+  }
+}
