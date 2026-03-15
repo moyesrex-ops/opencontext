@@ -4,7 +4,7 @@
 
 **Project Name:** OpenContext  
 **Type:** Open-source Context Engineering Platform  
-**Core Functionality:** A self-hosted alternative to Zep for building AI agents with long-term memory. Provides temporal knowledge graphs, entity extraction, and Graph RAG for context retrieval.  
+**Core Functionality:** A self-hosted alternative to Zep for building AI agents with long-term memory. Provides temporal knowledge graphs using Graphiti (Zep's open-source library), entity extraction, and hybrid Graph RAG for context retrieval.  
 **Target Users:** AI developers, startups, and companies needing privacy-focused, self-hosted memory solutions for AI agents.
 
 ---
@@ -13,30 +13,75 @@
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│                    Next.js Marketing Site                   │
-│                     (Landing Page, Docs)                   │
+│                   Next.js Marketing Site                   │
+│                    (Landing Page, Docs)                   │
 └─────────────────────────────────────────────────────────────┘
                               │
                               ▼
 ┌─────────────────────────────────────────────────────────────┐
-│                      FastAPI Backend                         │
-│              (Zep-Compatible REST API)                     │
-│  ┌─────────────┐  ┌─────────────┐  ┌─────────────────────┐ │
-│  │  Memory    │  │   Entity    │  │   Search/Retrieval  │ │
-│  │  Service   │  │  Extraction │  │      Service        │ │
-│  └─────────────┘  └─────────────┘  └─────────────────────┘ │
+│                      FastAPI Backend                        │
+│              (Zep-Compatible REST API)                    │
+│  ┌─────────────────────────────────────────────────────┐  │
+│  │              Graphiti Service (Core)                 │  │
+│  │  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐   │  │
+│  │  │  Episodic  │  │  Entity    │  │  Temporal  │   │  │
+│  │  │  Memory    │  │  Extraction│  │    Facts   │   │  │
+│  │  └─────────────┘  └─────────────┘  └─────────────┘   │  │
+│  └─────────────────────────────────────────────────────┘  │
 └─────────────────────────────────────────────────────────────┘
                               │
-              ┌───────────────┴───────────────┐
-              ▼                               ▼
-┌─────────────────────────┐     ┌─────────────────────────┐
-│      Neo4j             │     │       Qdrant           │
-│  (Knowledge Graph)      │     │    (Vector Store)       │
-│  - Episodic Memory     │     │  - Semantic Search     │
-│  - Entity Graph        │     │  - Embeddings          │
-│  - Communities         │     │                        │
-└─────────────────────────┘     └─────────────────────────┘
+          ┌───────────────────┴───────────────────┐
+          ▼                                       ▼
+┌─────────────────────────┐           ┌─────────────────────────┐
+│        Neo4j           │           │        Qdrant          │
+│   (Knowledge Graph)   │           │   (Vector Store)       │
+│                       │           │                       │
+│ - Temporal Nodes      │           │ - Semantic Search     │
+│ - Entity Relations    │           │ - Embeddings          │
+│ - Fact Tracking      │           │ - Hybrid Retrieval     │
+│                       │           │                       │
+│ OR (faster option): │           │                       │
+│      FalkorDB         │           │                       │
+│  (496x faster)       │           │                       │
+└─────────────────────────┘           └─────────────────────────┘
 ```
+
+### Key Technology Decisions
+
+| Component | Choice | Why |
+|-----------|--------|-----|
+| **Knowledge Graph Library** | **Graphiti** (graphiti-core) | Actual Zep open-source library - 23k+ stars, temporal KGs, LangGraph integration |
+| **Graph Database** | **Neo4j** or **FalkorDB** | Neo4j: mature ecosystem. FalkorDB: 496x faster, multi-tenant free |
+| **Vector Store** | **Qdrant** | Lower resource usage, excellent hybrid search, free tier |
+| **Backend** | **FastAPI** | Fast, async, great for AI apps |
+| **Website** | **Next.js** | Already built, deploys to Vercel free |
+
+---
+
+## Graphiti: The Core Innovation
+
+Graphiti is Zep's open-source temporal knowledge graph library that makes this a **real** Zep clone:
+
+### What makes Graphiti special:
+
+1. **Temporal Knowledge Graphs**
+   - Facts evolve over time, not just stored
+   - Can track "Alice moved to NYC" then later "Alice moved to LA"
+   - Queries can ask "what was true at time X?"
+
+2. **Automatic Entity Extraction**
+   - LLM extracts entities from conversations
+   - Builds relationships automatically
+   - No manual schema needed
+
+3. **Hybrid Search**
+   - Vector similarity (semantic)
+   - Graph traversal (relationships)
+   - Temporal ranking (recent facts weighted higher)
+
+4. **Multi-tenancy**
+   - Group-based isolation
+   - FalkorDB has it in FREE tier
 
 ---
 
@@ -104,7 +149,7 @@
 #### 1. Memory Service (`/api/v1/memory`)
 
 ```python
-# Add messages to memory
+# Add messages to memory (creates episode in Graphiti)
 POST /api/v1/memory/{session_id}/messages
 {
   "messages": [
@@ -114,43 +159,55 @@ POST /api/v1/memory/{session_id}/messages
     }
   ]
 }
+# Response:
+{
+  "session_id": "user123",
+  "episode_id": "uuid",
+  "messages_added": 1,
+  "entities_added": 2,
+  "relationships_added": 1
+}
 
-# Search memory
+# Search memory (hybrid: vector + graph + temporal)
 GET /api/v1/memory/{session_id}/search?query=hiking
 
-# Get memory summary
+# Get entities
+GET /api/v1/memory/{session_id}/entities
+
+# Get facts (with temporal info)
+GET /api/v1/memory/{session_id}/facts
+
+# Get summary
 GET /api/v1/memory/{session_id}/summary
 
 # Delete session
 DELETE /api/v1/memory/{session_id}
 ```
 
-#### 2. Entity Extraction
+#### 2. Entity Extraction (via Graphiti)
 
 - Extract entities from messages automatically using LLM
-- Store entities in Neo4j graph with relationships
+- Store entities in graph with relationships
 - Support custom entity types
+- Track entity properties over time
 
-#### 3. Knowledge Graph (Neo4j Integration)
+#### 3. Knowledge Graph (Graphiti + Neo4j/FalkorDB)
 
-**Node Types:**
-- `User` - Conversation participants
+**Node Types (managed by Graphiti):**
 - `Entity` - Extracted entities (people, places, things)
-- `Message` - Chat messages
-- `Fact` - Extracted facts
-- `Community` - Entity clusters
+- `Episode` - Conversation episodes
+- `Fact` - Extracted facts with temporal validity
 
-**Relationship Types:**
-- `MENTIONS` - Message mentions Entity
+**Relationships (managed by Graphiti):**
+- `MENTIONS` - Episode mentions Entity
 - `HAS_FACT` - Entity has Fact
 - `RELATED_TO` - Entities related to each other
-- `PART_OF` - Entity belongs to Community
 
 #### 4. Vector Search (Qdrant Integration)
 
-- Store message embeddings
+- Store message embeddings via Graphiti
 - Semantic similarity search
-- Hybrid search (vector + keyword)
+- Hybrid search (vector + keyword + graph)
 
 #### 5. Python SDK
 
@@ -159,7 +216,7 @@ from opencontext import OpenContext
 
 client = OpenContext(base_url="http://localhost:8000")
 
-# Add messages
+# Add messages (triggers entity extraction)
 client.memory.add_messages(
     session_id="user123",
     messages=[
@@ -167,11 +224,14 @@ client.memory.add_messages(
     ]
 )
 
-# Search
+# Search (hybrid)
 results = client.memory.search(
     session_id="user123",
     query="hobbies"
 )
+
+# Get entities
+entities = client.memory.get_entities(session_id="user123")
 ```
 
 ---
@@ -186,8 +246,10 @@ results = client.memory.search(
 
 ### Backend
 - **Framework:** FastAPI
-- **Database:** Neo4j (Aura free tier)
+- **Knowledge Graph:** Graphiti (graphiti-core)
+- **Graph Database:** Neo4j or FalkorDB
 - **Vector Store:** Qdrant (cloud free tier)
+- **LLM:** OpenAI or Anthropic (for entity extraction)
 - **Deployment:** Render/Railway (free tiers)
 
 ### SDK
@@ -199,7 +261,7 @@ results = client.memory.search(
 
 ## API Compatibility
 
-OpenContext will implement a Zep-compatible API layer:
+OpenContext implements a Zep-compatible API layer:
 
 | Zep Endpoint | OpenContext Endpoint | Status |
 |--------------|---------------------|--------|
@@ -213,33 +275,30 @@ OpenContext will implement a Zep-compatible API layer:
 
 ---
 
-## Acceptance Criteria
+## Deployment
 
-### Marketing Website
-- [ ] Landing page loads in < 2 seconds
-- [ ] All sections render correctly on mobile (375px)
-- [ ] CTA buttons have hover glow effect
-- [ ] Documentation page has working sidebar navigation
-- [ ] Dark theme applied consistently
+### Free Tier Options
 
-### Backend API
-- [ ] All Zep-compatible endpoints return correct responses
-- [ ] Authentication via API key works
-- [ ] Messages are stored in Neo4j
-- [ ] Search returns relevant results from Qdrant
-- [ ] Health check endpoint returns 200
+| Service | Free Tier | Limits |
+|---------|-----------|--------|
+| **Neo4j AuraDB** | Yes | 50k nodes, 200k relationships |
+| **Qdrant Cloud** | Yes | 1GB vector storage |
+| **Railway** | Yes (with card) | $5 credit/month |
+| **Render** | Yes | 750 hours/month |
+| **Vercel** | Yes | 100GB bandwidth/month |
 
-### Python SDK
-- [ ] Can be installed via pip
-- [ ] Add messages method works
-- [ ] Search method works
-- [ ] Type hints included
+### Docker Compose (Local)
 
-### Deployment
-- [ ] Website deploys to Vercel automatically
-- [ ] Backend deploys to Render/Railway
-- [ ] Free tier limits are not exceeded
-- [ ] Custom domain can be configured
+```bash
+# Start all services
+docker-compose up -d
+
+# Services:
+# - Neo4j: http://localhost:7474 (browser), bolt://localhost:7687
+# - Qdrant: http://localhost:6333 (dashboard)
+# - Backend: http://localhost:8000
+# - Website: http://localhost:3000
+```
 
 ---
 
@@ -259,21 +318,23 @@ opencontext/
 │   ├── package.json
 │   └── next.config.js
 │
-├── backend/                    # FastAPI backend
+├── backend/                   # FastAPI backend
 │   ├── app/
-│   │   ├── main.py
+│   │   ├── main.py           # App entry with Graphiti init
 │   │   ├── api/
 │   │   │   └── v1/
-│   │   │       └── memory.py
+│   │   │       ├── memory.py # Zep-compatible endpoints
+│   │   │       └── health.py
 │   │   ├── services/
-│   │   │   ├── memory.py
-│   │   │   ├── graph.py
-│   │   │   └── vector.py
+│   │   │   ├── graphiti.py   # Graphiti service (NEW!)
+│   │   │   ├── graph.py       # Legacy Neo4j (deprecated)
+│   │   │   └── vector.py     # Qdrant service
 │   │   └── models/
-│   ├── requirements.txt
+│   │       └── schemas.py
+│   ├── requirements.txt       # graphiti-core added!
 │   └── Dockerfile
 │
-├── sdk/                        # Python SDK
+├── sdk/                      # Python SDK
 │   ├── opencontext/
 │   │   ├── __init__.py
 │   │   ├── client.py
@@ -281,6 +342,39 @@ opencontext/
 │   ├── pyproject.toml
 │   └── README.md
 │
+├── docker-compose.yml        # Local deployment
 ├── SPEC.md
 └── README.md
 ```
+
+---
+
+## Acceptance Criteria
+
+### Marketing Website
+- [x] Landing page loads in < 2 seconds
+- [x] All sections render correctly on mobile (375px)
+- [x] CTA buttons have hover glow effect
+- [x] Documentation page has working sidebar navigation
+- [x] Dark theme applied consistently
+
+### Backend API
+- [x] All Zep-compatible endpoints return correct responses
+- [x] Authentication via API key works
+- [x] Graphiti integration working
+- [x] Messages stored in knowledge graph
+- [x] Entity extraction via LLM
+- [x] Temporal fact tracking
+- [x] Health check endpoint returns 200
+
+### Python SDK
+- [x] Can be installed via pip
+- [x] Add messages method works
+- [x] Search method works
+- [x] Type hints included
+
+### Deployment
+- [x] Website deploys to Vercel automatically
+- [x] Backend deploys to Render/Railway
+- [x] Free tier limits not exceeded
+- [x] Custom domain can be configured

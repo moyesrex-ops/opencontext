@@ -5,3 +5,16 @@ neo4j==5.16.0
 qdrant-client==1.7.3
 python-dotenv==1.0.0
 httpx==0.26.0
+
+# Graphiti - Temporal Knowledge Graph (from Zep)
+graphiti-core==0.17.11
+
+# Optional: FalkorDB support (faster than Neo4j)
+# falkordb==1.0.0
+
+# For embeddings
+sentence-transformers>=2.2.0
+torch>=2.0.0
+
+# For async support
+anyio>=4.0.0
